@@ -1,0 +1,326 @@
+DOLPHIN 1.0
+APP "DPLSelfHostIR"
+
+// Three-Address Code (TAC) Intermediate Representation generator written in DPL.
+// Emits opcodes, temporaries (t0, t1, ...), and labels (L_*) matching dpl/ir.py.
+
+FUNC ir_new_temp(st) {
+  LET name = "t" + TO_STR(st["temp"])
+  st["temp"] = st["temp"] + 1
+  RETURN name
+}
+
+FUNC ir_new_label(st, prefix) {
+  LET name = "L_" + prefix + "_" + TO_STR(st["label"])
+  st["label"] = st["label"] + 1
+  RETURN name
+}
+
+FUNC ir_emit(st, op, args, target, line) {
+  LET idx = LEN(st["ins"])
+  PUSH(st["ins"], {
+    "index": idx,
+    "op": op,
+    "target": target,
+    "args": args,
+    "line": line
+  })
+}
+
+FUNC ir_op_map() {
+  RETURN {
+    "+": "ADD",
+    "-": "SUB",
+    "*": "MUL",
+    "/": "DIV",
+    "%": "MOD",
+    "==": "CMP_EQ",
+    "!=": "CMP_NE",
+    "<": "CMP_LT",
+    "<=": "CMP_LE",
+    ">": "CMP_GT",
+    ">=": "CMP_GE",
+    "AND": "LOGIC_AND",
+    "OR": "LOGIC_OR"
+  }
+}
+
+FUNC ir_gen_func(st, fn) {
+  LET header_args = [fn["name"]]
+  LET params = fn["params"]
+  LET i = 0
+  WHILE i < LEN(params) {
+    PUSH(header_args, params[i])
+    i = i + 1
+  }
+  ir_emit(st, "FUNC_BEGIN", header_args, NULL, fn["line"])
+  LET body = fn["body"]
+  LET j = 0
+  WHILE j < LEN(body) {
+    ir_gen_stmt(st, body[j])
+    j = j + 1
+  }
+  ir_emit(st, "RET", ["NULL"], NULL, fn["line"])
+  ir_emit(st, "FUNC_END", [fn["name"]], NULL, fn["line"])
+}
+
+FUNC ir_gen_stmt(st, stmt) {
+  LET kind = stmt["node"]
+  LET line = stmt["line"]
+
+  IF kind == "LetStmt" {
+    LET val = ir_gen_expr(st, stmt["value"])
+    ir_emit(st, "DECL_STORE", [val], "$" + stmt["name"], line)
+  } ELSE IF kind == "AssignStmt" {
+    LET val = ir_gen_expr(st, stmt["value"])
+    ir_emit(st, "STORE", [val], "$" + stmt["name"], line)
+  } ELSE IF kind == "IndexAssignStmt" {
+    LET tgt = ir_gen_expr(st, stmt["target"])
+    LET idx = ir_gen_expr(st, stmt["index"])
+    LET val = ir_gen_expr(st, stmt["value"])
+    ir_emit(st, "INDEX_SET", [tgt, idx, val], NULL, line)
+  } ELSE IF kind == "PrintStmt" {
+    LET vals = []
+    LET exs = stmt["expressions"]
+    LET i = 0
+    WHILE i < LEN(exs) {
+      PUSH(vals, ir_gen_expr(st, exs[i]))
+      i = i + 1
+    }
+    ir_emit(st, "PRINT", vals, NULL, line)
+  } ELSE IF kind == "InputStmt" {
+    LET pref = "NULL"
+    IF stmt["prompt"] != NULL {
+      pref = ir_gen_expr(st, stmt["prompt"])
+    }
+    ir_emit(st, "INPUT", [pref], "$" + stmt["name"], line)
+  } ELSE IF kind == "IfStmt" {
+    LET end_lbl = ir_new_label(st, "ENDIF")
+    LET brs = stmt["branches"]
+    LET i = 0
+    WHILE i < LEN(brs) {
+      LET br = brs[i]
+      LET next_lbl = ir_new_label(st, "NEXT")
+      LET cond = ir_gen_expr(st, br["condition"])
+      ir_emit(st, "JMP_IF_FALSE", [cond, next_lbl], NULL, br["line"])
+      LET bbody = br["body"]
+      LET j = 0
+      WHILE j < LEN(bbody) {
+        ir_gen_stmt(st, bbody[j])
+        j = j + 1
+      }
+      ir_emit(st, "JMP", [end_lbl], NULL, br["line"])
+      ir_emit(st, "LABEL", [next_lbl], NULL, br["line"])
+      i = i + 1
+    }
+    IF stmt["else_body"] != NULL {
+      LET ebody = stmt["else_body"]
+      LET k = 0
+      WHILE k < LEN(ebody) {
+        ir_gen_stmt(st, ebody[k])
+        k = k + 1
+      }
+    }
+    ir_emit(st, "LABEL", [end_lbl], NULL, line)
+  } ELSE IF kind == "RepeatStmt" {
+    LET limit = ir_gen_expr(st, stmt["count"])
+    LET counter = ir_new_temp(st)
+    ir_emit(st, "LOAD_CONST", [0], counter, line)
+    LET loop_lbl = ir_new_label(st, "LOOP")
+    LET end_lbl = ir_new_label(st, "ENDLOOP")
+    ir_emit(st, "LABEL", [loop_lbl], NULL, line)
+    LET cond = ir_new_temp(st)
+    ir_emit(st, "CMP_LT", [counter, limit], cond, line)
+    ir_emit(st, "JMP_IF_FALSE", [cond, end_lbl], NULL, line)
+    PUSH(st["loops"], [loop_lbl, end_lbl])
+    LET body = stmt["body"]
+    LET i = 0
+    WHILE i < LEN(body) {
+      ir_gen_stmt(st, body[i])
+      i = i + 1
+    }
+    POP(st["loops"])
+    ir_emit(st, "ADD", [counter, 1], counter, line)
+    ir_emit(st, "JMP", [loop_lbl], NULL, line)
+    ir_emit(st, "LABEL", [end_lbl], NULL, line)
+  } ELSE IF kind == "RepeatRangeStmt" {
+    LET sv = ir_gen_expr(st, stmt["start"])
+    LET ev = ir_gen_expr(st, stmt["end"])
+    LET vref = "$" + stmt["var_name"]
+    ir_emit(st, "DECL_STORE", [sv], vref, line)
+    LET loop_lbl = ir_new_label(st, "RANGE")
+    LET end_lbl = ir_new_label(st, "ENDRANGE")
+    ir_emit(st, "LABEL", [loop_lbl], NULL, line)
+    LET cond = ir_new_temp(st)
+    ir_emit(st, "CMP_LE", [vref, ev], cond, line)
+    ir_emit(st, "JMP_IF_FALSE", [cond, end_lbl], NULL, line)
+    PUSH(st["loops"], [loop_lbl, end_lbl])
+    LET body = stmt["body"]
+    LET i = 0
+    WHILE i < LEN(body) {
+      ir_gen_stmt(st, body[i])
+      i = i + 1
+    }
+    POP(st["loops"])
+    ir_emit(st, "ADD", [vref, 1], vref, line)
+    ir_emit(st, "JMP", [loop_lbl], NULL, line)
+    ir_emit(st, "LABEL", [end_lbl], NULL, line)
+  } ELSE IF kind == "WhileStmt" {
+    LET loop_lbl = ir_new_label(st, "WHILE")
+    LET end_lbl = ir_new_label(st, "ENDWHILE")
+    ir_emit(st, "LABEL", [loop_lbl], NULL, line)
+    LET cond = ir_gen_expr(st, stmt["condition"])
+    ir_emit(st, "JMP_IF_FALSE", [cond, end_lbl], NULL, line)
+    PUSH(st["loops"], [loop_lbl, end_lbl])
+    LET body = stmt["body"]
+    LET i = 0
+    WHILE i < LEN(body) {
+      ir_gen_stmt(st, body[i])
+      i = i + 1
+    }
+    POP(st["loops"])
+    ir_emit(st, "JMP", [loop_lbl], NULL, line)
+    ir_emit(st, "LABEL", [end_lbl], NULL, line)
+  } ELSE IF kind == "BreakStmt" {
+    IF LEN(st["loops"]) > 0 {
+      LET top = st["loops"][LEN(st["loops"]) - 1]
+      ir_emit(st, "JMP", [top[1]], NULL, line)
+    }
+  } ELSE IF kind == "ContinueStmt" {
+    IF LEN(st["loops"]) > 0 {
+      LET top = st["loops"][LEN(st["loops"]) - 1]
+      ir_emit(st, "JMP", [top[0]], NULL, line)
+    }
+  } ELSE IF kind == "FuncDecl" {
+    LET skip_lbl = ir_new_label(st, "SKIPFUNC")
+    ir_emit(st, "JMP", [skip_lbl], NULL, line)
+    ir_gen_func(st, stmt)
+    ir_emit(st, "LABEL", [skip_lbl], NULL, line)
+  } ELSE IF kind == "ReturnStmt" {
+    LET val = "NULL"
+    IF stmt["value"] != NULL {
+      val = ir_gen_expr(st, stmt["value"])
+    }
+    ir_emit(st, "RET", [val], NULL, line)
+  } ELSE IF kind == "ExprStmt" {
+    ir_gen_expr(st, stmt["expression"])
+  }
+}
+
+FUNC ir_gen_expr(st, expr) {
+  LET kind = expr["node"]
+  LET line = expr["line"]
+
+  IF kind == "Literal" {
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "LOAD_CONST", [expr["value"]], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "ListLiteral" {
+    LET refs = []
+    LET els = expr["elements"]
+    LET i = 0
+    WHILE i < LEN(els) {
+      PUSH(refs, ir_gen_expr(st, els[i]))
+      i = i + 1
+    }
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "LIST_NEW", refs, tmp, line)
+    RETURN tmp
+  }
+  IF kind == "MapLiteral" {
+    LET flat = []
+    LET ents = expr["entries"]
+    LET i = 0
+    WHILE i < LEN(ents) {
+      LET pair = ents[i]
+      PUSH(flat, ir_gen_expr(st, pair[0]))
+      PUSH(flat, ir_gen_expr(st, pair[1]))
+      i = i + 1
+    }
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "MAP_NEW", flat, tmp, line)
+    RETURN tmp
+  }
+  IF kind == "IndexExpr" {
+    LET tgt = ir_gen_expr(st, expr["target"])
+    LET idx = ir_gen_expr(st, expr["index"])
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "INDEX_GET", [tgt, idx], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "Identifier" {
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "LOAD", ["$" + expr["name"]], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "UnaryOp" {
+    LET operand = ir_gen_expr(st, expr["operand"])
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "UNOP_" + expr["operator"], [operand], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "BinaryOp" {
+    LET left = ir_gen_expr(st, expr["left"])
+    LET right = ir_gen_expr(st, expr["right"])
+    LET tmp = ir_new_temp(st)
+    LET op = expr["operator"]
+    LET mapped = op
+    IF HAS(st["ops"], op) {
+      mapped = st["ops"][op]
+    }
+    ir_emit(st, mapped, [left, right], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "InputExpr" {
+    LET pref = "NULL"
+    IF expr["prompt"] != NULL {
+      pref = ir_gen_expr(st, expr["prompt"])
+    }
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "INPUT", [pref], tmp, line)
+    RETURN tmp
+  }
+  IF kind == "CallExpr" {
+    LET call_args = [expr["callee"]]
+    LET args = expr["args"]
+    LET i = 0
+    WHILE i < LEN(args) {
+      PUSH(call_args, ir_gen_expr(st, args[i]))
+      i = i + 1
+    }
+    LET tmp = ir_new_temp(st)
+    ir_emit(st, "CALL", call_args, tmp, line)
+    RETURN tmp
+  }
+  RETURN "NULL"
+}
+
+FUNC dpl_gen_ir(program) {
+  LET st = {
+    "ins": [],
+    "temp": 0,
+    "label": 0,
+    "loops": [],
+    "ops": ir_op_map()
+  }
+  ir_emit(st, "HEADER", [program["version"]], NULL, program["line"])
+  ir_emit(st, "APP", [program["app_name"]], NULL, program["line"])
+
+  LET fns = program["functions"]
+  LET i = 0
+  WHILE i < LEN(fns) {
+    ir_gen_func(st, fns[i])
+    i = i + 1
+  }
+
+  ir_emit(st, "LABEL", ["L_START"], NULL, program["line"])
+  LET body = program["start_body"]
+  LET j = 0
+  WHILE j < LEN(body) {
+    ir_gen_stmt(st, body[j])
+    j = j + 1
+  }
+  ir_emit(st, "HALT", [], NULL, program["line"])
+  RETURN st["ins"]
+}

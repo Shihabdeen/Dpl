@@ -1,0 +1,33 @@
+DOLPHIN 1.0
+APP "StudentGradebook"
+IMPORT MATH
+IMPORT STRING
+IMPORT LIST
+IMPORT JSON
+
+// Standard library showcase: compute class statistics and serialize a JSON summary.
+FUNC letter_grade(score) {
+  IF score >= 90 {
+    RETURN "A"
+  } ELSE IF score >= 80 {
+    RETURN "B"
+  } ELSE IF score >= 70 {
+    RETURN "C"
+  }
+  RETURN "D"
+}
+
+START {
+  LET scores = [94, 82, 88, 96, 75]
+  LET total = LIST.SUM(scores)
+  LET avg = MATH.ROUND(total / LIST.LEN(scores), 1)
+  LET sorted = LIST.SORT(scores)
+  LET report = {
+    "course": STRING.UPPER("cs101"),
+    "count": LIST.LEN(scores),
+    "average": avg,
+    "highest": LIST.LAST(sorted),
+    "grade": letter_grade(avg)
+  }
+  PRINT JSON.STRINGIFY(report)
+}

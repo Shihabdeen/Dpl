@@ -1,0 +1,584 @@
+DOLPHIN 1.0
+APP "DPLSelfHostParser"
+
+// Recursive-descent parser for Dolphin Language written in DPL itself.
+
+FUNC p_peek(st) {
+  RETURN st["tokens"][st["pos"]]
+}
+
+FUNC p_peek_next(st) {
+  LET nxt = st["pos"] + 1
+  IF nxt >= LEN(st["tokens"]) {
+    RETURN st["tokens"][LEN(st["tokens"]) - 1]
+  }
+  RETURN st["tokens"][nxt]
+}
+
+FUNC p_advance(st) {
+  LET tok = st["tokens"][st["pos"]]
+  IF tok["type"] != "EOF" {
+    st["pos"] = st["pos"] + 1
+  }
+  RETURN tok
+}
+
+FUNC p_check(st, ttype) {
+  LET tok = p_peek(st)
+  RETURN tok["type"] == ttype
+}
+
+FUNC p_match(st, ttype) {
+  IF p_check(st, ttype) {
+    p_advance(st)
+    RETURN TRUE
+  }
+  RETURN FALSE
+}
+
+FUNC p_skip_nl(st) {
+  WHILE p_check(st, "NEWLINE") {
+    p_advance(st)
+  }
+}
+
+FUNC p_fail(st, msg, tok) {
+  IF st["error"] == NULL {
+    st["error"] = {
+      "stage": "parser",
+      "severity": "error",
+      "message": msg,
+      "line": tok["line"],
+      "column": tok["column"]
+    }
+  }
+  RETURN NULL
+}
+
+FUNC p_expect(st, ttype, msg) {
+  IF st["error"] != NULL {
+    RETURN p_peek(st)
+  }
+  LET tok = p_peek(st)
+  IF tok["type"] != ttype {
+    p_fail(st, msg, tok)
+    RETURN tok
+  }
+  RETURN p_advance(st)
+}
+
+FUNC p_stmt_end(st, ctx) {
+  IF st["error"] != NULL {
+    RETURN NULL
+  }
+  IF p_check(st, "NEWLINE") {
+    p_advance(st)
+    RETURN NULL
+  }
+  IF p_check(st, "RBRACE") OR p_check(st, "EOF") {
+    RETURN NULL
+  }
+  p_fail(st, "Expected newline or end of block " + ctx + ".", p_peek(st))
+  RETURN NULL
+}
+
+FUNC dpl_parse(tokens, require_start) {
+  LET st = {
+    "tokens": tokens,
+    "pos": 0,
+    "error": NULL
+  }
+  p_skip_nl(st)
+
+  LET dtok = p_expect(st, "DOLPHIN", "Expected 'DOLPHIN' header declaration.")
+  IF st["error"] != NULL {
+    RETURN { "ok": FALSE, "program": NULL, "error": st["error"] }
+  }
+  LET vtok = p_expect(st, "NUMBER", "Expected language version number after 'DOLPHIN'.")
+  p_stmt_end(st, "after DOLPHIN version header")
+  p_skip_nl(st)
+
+  p_expect(st, "APP", "Expected 'APP' declaration.")
+  LET ntok = p_expect(st, "STRING", "Expected quoted application name after 'APP'.")
+  p_stmt_end(st, "after APP declaration")
+  p_skip_nl(st)
+
+  IF st["error"] != NULL {
+    RETURN { "ok": FALSE, "program": NULL, "error": st["error"] }
+  }
+
+  LET imports = []
+  LET functions = []
+  LET has_start = FALSE
+  LET start_body = []
+
+  WHILE NOT p_check(st, "EOF") AND st["error"] == NULL {
+    LET tok = p_peek(st)
+    IF tok["type"] == "IMPORT" {
+      p_advance(st)
+      LET mtok = p_peek(st)
+      LET mpath = ""
+      IF mtok["type"] == "STRING" {
+        p_advance(st)
+        mpath = mtok["value"]
+      } ELSE IF mtok["type"] == "IDENT" {
+        p_advance(st)
+        mpath = mtok["lexeme"]
+      } ELSE {
+        p_fail(st, "Expected module name (e.g. AI) or quoted path after 'IMPORT'.", mtok)
+        BREAK
+      }
+      p_stmt_end(st, "after IMPORT declaration")
+      PUSH(imports, ast_import(mpath, tok["line"], tok["column"]))
+    } ELSE IF tok["type"] == "FUNC" {
+      PUSH(functions, p_func_decl(st))
+    } ELSE IF tok["type"] == "START" {
+      IF has_start {
+        p_fail(st, "Duplicate 'START' block.", tok)
+        BREAK
+      }
+      p_advance(st)
+      p_skip_nl(st)
+      start_body = p_block(st)
+      has_start = TRUE
+    } ELSE {
+      p_fail(st, "Unexpected token '" + tok["lexeme"] + "' at top level.", tok)
+      BREAK
+    }
+    p_skip_nl(st)
+  }
+
+  IF st["error"] != NULL {
+    RETURN { "ok": FALSE, "program": NULL, "error": st["error"] }
+  }
+
+  IF NOT has_start AND require_start {
+    p_fail(st, "Missing required 'START { ... }' entry block.", p_peek(st))
+    RETURN { "ok": FALSE, "program": NULL, "error": st["error"] }
+  }
+
+  LET prog = ast_program(vtok["lexeme"], ntok["value"], imports, functions, start_body, dtok["line"], dtok["column"])
+  RETURN { "ok": TRUE, "program": prog, "error": NULL }
+}
+
+FUNC p_block(st) {
+  LET open_tok = p_expect(st, "LBRACE", "Expected '{' to begin block.")
+  p_skip_nl(st)
+  LET stmts = []
+  WHILE NOT p_check(st, "RBRACE") AND NOT p_check(st, "EOF") AND st["error"] == NULL {
+    PUSH(stmts, p_stmt(st))
+    p_skip_nl(st)
+  }
+  IF st["error"] == NULL AND NOT p_match(st, "RBRACE") {
+    p_fail(st, "Unclosed block '{' opened on line " + TO_STR(open_tok["line"]) + ".", p_peek(st))
+  }
+  RETURN stmts
+}
+
+FUNC p_stmt(st) {
+  LET tok = p_peek(st)
+  LET tt = tok["type"]
+
+  IF tt == "LET" {
+    p_advance(st)
+    LET ntok = p_expect(st, "IDENT", "Expected variable name after 'LET'.")
+    p_expect(st, "EQUAL", "Expected '=' after variable name.")
+    LET val = p_expr(st)
+    p_stmt_end(st, "after LET")
+    RETURN ast_let(ntok["lexeme"], val, tok["line"], tok["column"])
+  }
+
+  IF tt == "SET" {
+    p_advance(st)
+    LET ntok = p_expect(st, "IDENT", "Expected variable name after 'SET'.")
+    LET target = ast_ident(ntok["lexeme"], ntok["line"], ntok["column"])
+    WHILE p_match(st, "LBRACKET") {
+      LET idx = p_expr(st)
+      p_expect(st, "RBRACKET", "Expected ']' after index.")
+      target = ast_index(target, idx, tok["line"], tok["column"])
+    }
+    p_expect(st, "EQUAL", "Expected '=' after target in SET.")
+    LET val = p_expr(st)
+    p_stmt_end(st, "after SET")
+    IF target["node"] == "IndexExpr" {
+      RETURN ast_index_assign(target["target"], target["index"], val, tok["line"], tok["column"])
+    }
+    RETURN ast_assign(ntok["lexeme"], val, tok["line"], tok["column"])
+  }
+
+  IF tt == "PRINT" {
+    p_advance(st)
+    IF p_check(st, "NEWLINE") OR p_check(st, "RBRACE") OR p_check(st, "EOF") {
+      RETURN p_fail(st, "Expected at least one expression after 'PRINT'.", tok)
+    }
+    LET exprs = [p_expr(st)]
+    WHILE p_match(st, "COMMA") {
+      PUSH(exprs, p_expr(st))
+    }
+    p_stmt_end(st, "after PRINT")
+    RETURN ast_print(exprs, tok["line"], tok["column"])
+  }
+
+  IF tt == "INPUT" {
+    p_advance(st)
+    LET ntok = p_expect(st, "IDENT", "Expected variable name after 'INPUT'.")
+    LET prompt = NULL
+    IF NOT (p_check(st, "NEWLINE") OR p_check(st, "RBRACE") OR p_check(st, "EOF")) {
+      prompt = p_expr(st)
+    }
+    p_stmt_end(st, "after INPUT")
+    RETURN ast_input(ntok["lexeme"], prompt, tok["line"], tok["column"])
+  }
+
+  IF tt == "IF" {
+    RETURN p_if(st)
+  }
+
+  IF tt == "REPEAT" {
+    RETURN p_repeat(st)
+  }
+
+  IF tt == "WHILE" {
+    p_advance(st)
+    LET cond = p_expr(st)
+    p_skip_nl(st)
+    LET body = p_block(st)
+    RETURN ast_while(cond, body, tok["line"], tok["column"])
+  }
+
+  IF tt == "BREAK" {
+    p_advance(st)
+    p_stmt_end(st, "after BREAK")
+    RETURN ast_break(tok["line"], tok["column"])
+  }
+
+  IF tt == "CONTINUE" {
+    p_advance(st)
+    p_stmt_end(st, "after CONTINUE")
+    RETURN ast_continue(tok["line"], tok["column"])
+  }
+
+  IF tt == "FUNC" {
+    RETURN p_func_decl(st)
+  }
+
+  IF tt == "RETURN" {
+    p_advance(st)
+    IF p_check(st, "NEWLINE") OR p_check(st, "RBRACE") OR p_check(st, "EOF") {
+      p_stmt_end(st, "after RETURN")
+      RETURN ast_return(NULL, tok["line"], tok["column"])
+    }
+    LET val = p_expr(st)
+    p_stmt_end(st, "after RETURN")
+    RETURN ast_return(val, tok["line"], tok["column"])
+  }
+
+  // Direct assignment: ident = expr
+  LET nxt = p_peek_next(st)
+  IF tt == "IDENT" AND nxt["type"] == "EQUAL" {
+    LET ntok = p_advance(st)
+    p_advance(st)
+    LET val = p_expr(st)
+    p_stmt_end(st, "after assignment")
+    RETURN ast_assign(ntok["lexeme"], val, ntok["line"], ntok["column"])
+  }
+
+  LET ex = p_expr(st)
+  IF ex != NULL AND ex["node"] == "IndexExpr" AND p_match(st, "EQUAL") {
+    LET val = p_expr(st)
+    p_stmt_end(st, "after index assignment")
+    RETURN ast_index_assign(ex["target"], ex["index"], val, tok["line"], tok["column"])
+  }
+  p_stmt_end(st, "after expression")
+  RETURN ast_expr_stmt(ex, tok["line"], tok["column"])
+}
+
+FUNC p_if(st) {
+  LET itok = p_advance(st)
+  LET cond = p_expr(st)
+  p_skip_nl(st)
+  LET body = p_block(st)
+  LET branches = [ast_if_branch(cond, body, itok["line"], itok["column"])]
+  LET else_body = NULL
+
+  WHILE st["error"] == NULL {
+    LET saved = st["pos"]
+    p_skip_nl(st)
+    IF p_match(st, "ELSE") {
+      IF p_check(st, "IF") {
+        LET etok = p_advance(st)
+        LET econd = p_expr(st)
+        p_skip_nl(st)
+        LET ebody = p_block(st)
+        PUSH(branches, ast_if_branch(econd, ebody, etok["line"], etok["column"]))
+      } ELSE {
+        p_skip_nl(st)
+        else_body = p_block(st)
+        BREAK
+      }
+    } ELSE {
+      st["pos"] = saved
+      BREAK
+    }
+  }
+  RETURN ast_if(branches, else_body, itok["line"], itok["column"])
+}
+
+FUNC p_repeat(st) {
+  LET rtok = p_advance(st)
+  LET nxt = p_peek_next(st)
+  IF p_check(st, "IDENT") AND nxt["type"] == "FROM" {
+    LET vtok = p_advance(st)
+    p_advance(st)
+    LET start_e = p_expr(st)
+    p_expect(st, "TO", "Expected 'TO' in REPEAT range loop.")
+    LET end_e = p_expr(st)
+    p_skip_nl(st)
+    LET body = p_block(st)
+    RETURN ast_repeat_range(vtok["lexeme"], start_e, end_e, body, rtok["line"], rtok["column"])
+  }
+  LET cnt = p_expr(st)
+  p_match(st, "TIMES")
+  p_skip_nl(st)
+  LET body = p_block(st)
+  RETURN ast_repeat(cnt, body, rtok["line"], rtok["column"])
+}
+
+FUNC p_func_decl(st) {
+  LET ftok = p_advance(st)
+  LET ntok = p_expect(st, "IDENT", "Expected function name after 'FUNC'.")
+  p_expect(st, "LPAREN", "Expected '(' after function name.")
+  LET params = []
+  IF NOT p_check(st, "RPAREN") {
+    WHILE st["error"] == NULL {
+      LET ptok = p_expect(st, "IDENT", "Expected parameter name.")
+      PUSH(params, ptok["lexeme"])
+      IF NOT p_match(st, "COMMA") {
+        BREAK
+      }
+    }
+  }
+  p_expect(st, "RPAREN", "Expected ')' after parameter list.")
+  p_skip_nl(st)
+  LET body = p_block(st)
+  RETURN ast_func(ntok["lexeme"], params, body, ftok["line"], ftok["column"])
+}
+
+// --- Expressions ---
+
+FUNC p_expr(st) {
+  RETURN p_or(st)
+}
+
+FUNC p_or(st) {
+  LET left = p_and(st)
+  WHILE p_check(st, "OR") AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_and(st)
+    left = ast_binary("OR", left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_and(st) {
+  LET left = p_eq(st)
+  WHILE p_check(st, "AND") AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_eq(st)
+    left = ast_binary("AND", left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_eq(st) {
+  LET left = p_cmp(st)
+  WHILE (p_check(st, "EQUAL_EQUAL") OR p_check(st, "BANG_EQUAL")) AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_cmp(st)
+    left = ast_binary(op["lexeme"], left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_cmp(st) {
+  LET left = p_term(st)
+  WHILE (p_check(st, "LESS") OR p_check(st, "LESS_EQUAL") OR p_check(st, "GREATER") OR p_check(st, "GREATER_EQUAL")) AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_term(st)
+    left = ast_binary(op["lexeme"], left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_term(st) {
+  LET left = p_factor(st)
+  WHILE (p_check(st, "PLUS") OR p_check(st, "MINUS")) AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_factor(st)
+    left = ast_binary(op["lexeme"], left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_factor(st) {
+  LET left = p_unary(st)
+  WHILE (p_check(st, "STAR") OR p_check(st, "SLASH") OR p_check(st, "PERCENT")) AND st["error"] == NULL {
+    LET op = p_advance(st)
+    LET right = p_unary(st)
+    left = ast_binary(op["lexeme"], left, right, op["line"], op["column"])
+  }
+  RETURN left
+}
+
+FUNC p_unary(st) {
+  IF p_check(st, "MINUS") OR p_check(st, "NOT") {
+    LET op = p_advance(st)
+    LET operand = p_unary(st)
+    RETURN ast_unary(op["lexeme"], operand, op["line"], op["column"])
+  }
+  RETURN p_postfix(st)
+}
+
+FUNC p_postfix(st) {
+  LET expr = p_primary(st)
+  WHILE p_check(st, "LBRACKET") AND st["error"] == NULL {
+    LET lb = p_advance(st)
+    LET idx = p_expr(st)
+    p_expect(st, "RBRACKET", "Expected ']' after index expression.")
+    expr = ast_index(expr, idx, lb["line"], lb["column"])
+  }
+  RETURN expr
+}
+
+FUNC p_primary(st) {
+  IF st["error"] != NULL {
+    RETURN NULL
+  }
+  LET tok = p_peek(st)
+  LET tt = tok["type"]
+
+  IF tt == "NUMBER" {
+    p_advance(st)
+    RETURN ast_literal(tok["value"], "number", tok["line"], tok["column"])
+  }
+  IF tt == "STRING" {
+    p_advance(st)
+    RETURN ast_literal(tok["value"], "string", tok["line"], tok["column"])
+  }
+  IF tt == "TRUE" OR tt == "FALSE" {
+    p_advance(st)
+    RETURN ast_literal(tok["value"], "boolean", tok["line"], tok["column"])
+  }
+  IF tt == "NULL" {
+    p_advance(st)
+    RETURN ast_literal(NULL, "null", tok["line"], tok["column"])
+  }
+  IF tt == "LBRACKET" {
+    p_advance(st)
+    LET elems = []
+    p_skip_nl(st)
+    IF NOT p_check(st, "RBRACKET") {
+      WHILE st["error"] == NULL {
+        p_skip_nl(st)
+        IF p_check(st, "RBRACKET") {
+          BREAK
+        }
+        PUSH(elems, p_expr(st))
+        p_skip_nl(st)
+        IF NOT p_match(st, "COMMA") {
+          BREAK
+        }
+      }
+    }
+    p_skip_nl(st)
+    p_expect(st, "RBRACKET", "Expected ']' to close list literal.")
+    RETURN ast_list(elems, tok["line"], tok["column"])
+  }
+  IF tt == "LBRACE" {
+    p_advance(st)
+    LET entries = []
+    p_skip_nl(st)
+    IF NOT p_check(st, "RBRACE") {
+      WHILE st["error"] == NULL {
+        p_skip_nl(st)
+        IF p_check(st, "RBRACE") {
+          BREAK
+        }
+        LET k = p_expr(st)
+        p_expect(st, "COLON", "Expected ':' between map key and value.")
+        LET v = p_expr(st)
+        PUSH(entries, [k, v])
+        p_skip_nl(st)
+        IF NOT p_match(st, "COMMA") {
+          BREAK
+        }
+      }
+    }
+    p_skip_nl(st)
+    p_expect(st, "RBRACE", "Expected '}' to close map literal.")
+    RETURN ast_map(entries, tok["line"], tok["column"])
+  }
+  IF tt == "INPUT" {
+    p_advance(st)
+    p_expect(st, "LPAREN", "Expected '(' after 'INPUT'.")
+    LET prompt = NULL
+    IF NOT p_check(st, "RPAREN") {
+      prompt = p_expr(st)
+    }
+    p_expect(st, "RPAREN", "Expected ')' after INPUT prompt.")
+    RETURN ast_input_expr(prompt, tok["line"], tok["column"])
+  }
+  IF tt == "IDENT" {
+    p_advance(st)
+    LET cname = tok["lexeme"]
+    IF p_match(st, "DOT") {
+      LET mem_tok = p_peek(st)
+      IF mem_tok["type"] == "IDENT" OR HAS(lex_keywords(), mem_tok["lexeme"]) {
+        p_advance(st)
+      } ELSE {
+        RETURN p_fail(st, "Expected member function name after '" + tok["lexeme"] + ".'.", mem_tok)
+      }
+      cname = tok["lexeme"] + "." + mem_tok["lexeme"]
+      p_expect(st, "LPAREN", "Expected '(' after '" + cname + "'.")
+      LET margs = []
+      p_skip_nl(st)
+      IF NOT p_check(st, "RPAREN") {
+        WHILE st["error"] == NULL {
+          p_skip_nl(st)
+          PUSH(margs, p_expr(st))
+          p_skip_nl(st)
+          IF NOT p_match(st, "COMMA") {
+            BREAK
+          }
+        }
+      }
+      p_expect(st, "RPAREN", "Expected ')' after call arguments.")
+      RETURN ast_call(cname, margs, tok["line"], tok["column"])
+    }
+    IF p_match(st, "LPAREN") {
+      LET args = []
+      p_skip_nl(st)
+      IF NOT p_check(st, "RPAREN") {
+        WHILE st["error"] == NULL {
+          p_skip_nl(st)
+          PUSH(args, p_expr(st))
+          p_skip_nl(st)
+          IF NOT p_match(st, "COMMA") {
+            BREAK
+          }
+        }
+      }
+      p_expect(st, "RPAREN", "Expected ')' after call arguments.")
+      RETURN ast_call(cname, args, tok["line"], tok["column"])
+    }
+    RETURN ast_ident(tok["lexeme"], tok["line"], tok["column"])
+  }
+  IF tt == "LPAREN" {
+    p_advance(st)
+    LET inner = p_expr(st)
+    p_expect(st, "RPAREN", "Expected ')' to close grouped expression.")
+    RETURN inner
+  }
+
+  RETURN p_fail(st, "Expected expression, got '" + tok["lexeme"] + "'.", tok)
+}

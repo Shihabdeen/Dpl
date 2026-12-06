@@ -1,0 +1,9 @@
+DOLPHIN 1.0
+APP "HelloDolphin"
+
+// Classic v0.1-compatible Dolphin program verifying backward compatibility in v1.0.
+START {
+  LET name = "Dolphin"
+  LET version = "1.0.0"
+  PRINT "Hello from", name, version
+}

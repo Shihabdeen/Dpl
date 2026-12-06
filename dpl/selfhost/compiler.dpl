@@ -1,0 +1,100 @@
+DOLPHIN 1.0
+APP "DPLSelfHostCompiler"
+
+IMPORT "lexer.dpl"
+IMPORT "ast.dpl"
+IMPORT "parser.dpl"
+IMPORT "semantic.dpl"
+IMPORT "ir.dpl"
+
+// Main self-hosting DPL compiler entry point (Compiler B).
+// Reads two stdin entries:
+//   1. mode: "program" (strict standalone) or "module" (library file / external calls allowed)
+//   2. source: complete DPL source text
+// Emits a single canonical JSON object on stdout.
+
+FUNC dpl_compile_source(source, mode) {
+  LET require_start = mode != "module"
+  LET allow_external = mode == "module"
+
+  LET lex_res = dpl_tokenize(source)
+  IF NOT lex_res["ok"] {
+    RETURN {
+      "ok": FALSE,
+      "compiler": "dpl-selfhost-0.1.0",
+      "stageFailed": "lexer",
+      "appName": NULL,
+      "version": NULL,
+      "tokenCount": 0,
+      "symbolCount": 0,
+      "ir": [],
+      "errors": [lex_res["error"]],
+      "warnings": []
+    }
+  }
+
+  LET tokens = lex_res["tokens"]
+  LET non_ws = 0
+  LET ti = 0
+  WHILE ti < LEN(tokens) {
+    LET tt = tokens[ti]["type"]
+    IF tt != "NEWLINE" AND tt != "EOF" {
+      non_ws = non_ws + 1
+    }
+    ti = ti + 1
+  }
+
+  LET parse_res = dpl_parse(tokens, require_start)
+  IF NOT parse_res["ok"] {
+    RETURN {
+      "ok": FALSE,
+      "compiler": "dpl-selfhost-0.1.0",
+      "stageFailed": "parser",
+      "appName": NULL,
+      "version": NULL,
+      "tokenCount": non_ws,
+      "symbolCount": 0,
+      "ir": [],
+      "errors": [parse_res["error"]],
+      "warnings": []
+    }
+  }
+
+  LET prog = parse_res["program"]
+  LET sem_res = dpl_analyze(prog, allow_external)
+  IF NOT sem_res["valid"] {
+    RETURN {
+      "ok": FALSE,
+      "compiler": "dpl-selfhost-0.1.0",
+      "stageFailed": "semantic",
+      "appName": prog["app_name"],
+      "version": prog["version"],
+      "tokenCount": non_ws,
+      "symbolCount": LEN(sem_res["symbols"]),
+      "ir": [],
+      "errors": sem_res["errors"],
+      "warnings": sem_res["warnings"]
+    }
+  }
+
+  LET ir = dpl_gen_ir(prog)
+  RETURN {
+    "ok": TRUE,
+    "compiler": "dpl-selfhost-0.1.0",
+    "stageFailed": NULL,
+    "appName": prog["app_name"],
+    "version": prog["version"],
+    "tokenCount": non_ws,
+    "symbolCount": LEN(sem_res["symbols"]),
+    "ir": ir,
+    "errors": [],
+    "warnings": sem_res["warnings"]
+  }
+}
+
+START {
+  INPUT mode
+  INPUT source
+  LET compiled = dpl_compile_source(source, mode)
+  PRINT JSON_STR(compiled)
+}

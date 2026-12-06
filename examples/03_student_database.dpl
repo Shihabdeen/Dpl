@@ -1,0 +1,17 @@
+DOLPHIN 1.0
+APP "StudentDatabase"
+IMPORT DB
+
+// Parameterized SQLite example (requires explicit 'db' capability permission).
+START {
+  DB.EXECUTE("CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER)", [])
+  DB.BEGIN()
+  DB.EXECUTE("INSERT INTO students (id, name, score) VALUES (?, ?, ?)", [1, "Ada", 98])
+  DB.EXECUTE("INSERT INTO students (id, name, score) VALUES (?, ?, ?)", [2, "Grace", 95])
+  DB.COMMIT()
+
+  LET top = DB.QUERY("SELECT name, score FROM students WHERE score >= ? ORDER BY id", [95])
+  PRINT LEN(top)
+  PRINT top[0]["name"], top[0]["score"]
+  PRINT top[1]["name"], top[1]["score"]
+}

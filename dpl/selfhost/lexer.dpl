@@ -1,0 +1,291 @@
+DOLPHIN 1.0
+APP "DPLSelfHostLexer"
+
+// Complete Lexer for Dolphin Language written in DPL itself.
+// Produces { "ok": TRUE, "tokens": [...] } or { "ok": FALSE, "error": {...} }.
+
+FUNC lex_keywords() {
+  RETURN {
+    "DOLPHIN": "DOLPHIN",
+    "APP": "APP",
+    "IMPORT": "IMPORT",
+    "START": "START",
+    "LET": "LET",
+    "SET": "SET",
+    "PRINT": "PRINT",
+    "INPUT": "INPUT",
+    "IF": "IF",
+    "ELSE": "ELSE",
+    "REPEAT": "REPEAT",
+    "TIMES": "TIMES",
+    "FROM": "FROM",
+    "TO": "TO",
+    "WHILE": "WHILE",
+    "BREAK": "BREAK",
+    "CONTINUE": "CONTINUE",
+    "FUNC": "FUNC",
+    "RETURN": "RETURN",
+    "TRUE": "TRUE",
+    "FALSE": "FALSE",
+    "NULL": "NULL",
+    "AND": "AND",
+    "OR": "OR",
+    "NOT": "NOT"
+  }
+}
+
+FUNC lex_make_token(ttype, val, lexeme, line, col) {
+  RETURN {
+    "type": ttype,
+    "value": val,
+    "lexeme": lexeme,
+    "line": line,
+    "column": col
+  }
+}
+
+FUNC lex_make_error(msg, line, col) {
+  RETURN {
+    "ok": FALSE,
+    "tokens": [],
+    "error": {
+      "stage": "lexer",
+      "severity": "error",
+      "message": msg,
+      "line": line,
+      "column": col
+    }
+  }
+}
+
+FUNC dpl_tokenize(source) {
+  LET keywords = lex_keywords()
+  LET tokens = []
+  LET n = LEN(source)
+  LET pos = 0
+  LET line = 1
+  LET col = 1
+  LET open_curly = CHR(8220)
+  LET close_curly = CHR(8221)
+
+  WHILE pos < n {
+    LET ch = CHAR_AT(source, pos)
+
+    // Horizontal whitespace
+    IF ch == " " OR ch == "\t" OR ch == "\r" {
+      pos = pos + 1
+      col = col + 1
+      CONTINUE
+    }
+
+    // Newline
+    IF ch == "\n" {
+      PUSH(tokens, lex_make_token("NEWLINE", "\\n", "\\n", line, col))
+      pos = pos + 1
+      line = line + 1
+      col = 1
+      CONTINUE
+    }
+
+    // Comments: # or //
+    IF ch == "#" OR (ch == "/" AND pos + 1 < n AND CHAR_AT(source, pos + 1) == "/") {
+      WHILE pos < n AND CHAR_AT(source, pos) != "\n" {
+        pos = pos + 1
+        col = col + 1
+      }
+      CONTINUE
+    }
+
+    // Strings: straight " or curly open quote
+    IF ch == "\"" OR ch == open_curly {
+      LET start_line = line
+      LET start_col = col
+      LET open_q = ch
+      pos = pos + 1
+      col = col + 1
+      LET parts = []
+      LET closed = FALSE
+
+      WHILE pos < n {
+        LET sc = CHAR_AT(source, pos)
+        IF sc == "\"" OR (open_q == open_curly AND sc == close_curly) {
+          pos = pos + 1
+          col = col + 1
+          closed = TRUE
+          BREAK
+        }
+        IF sc == "\n" {
+          RETURN lex_make_error("Unterminated string literal before end of line.", start_line, start_col)
+        }
+        IF sc == "\\" {
+          pos = pos + 1
+          col = col + 1
+          IF pos >= n {
+            BREAK
+          }
+          LET esc = CHAR_AT(source, pos)
+          pos = pos + 1
+          col = col + 1
+          IF esc == "n" {
+            PUSH(parts, "\n")
+          } ELSE IF esc == "t" {
+            PUSH(parts, "\t")
+          } ELSE IF esc == "r" {
+            PUSH(parts, "\r")
+          } ELSE IF esc == "\"" {
+            PUSH(parts, "\"")
+          } ELSE IF esc == "\\" {
+            PUSH(parts, "\\")
+          } ELSE {
+            RETURN lex_make_error("Unknown escape sequence '\\" + esc + "'.", line, col - 1)
+          }
+        } ELSE {
+          PUSH(parts, sc)
+          pos = pos + 1
+          col = col + 1
+        }
+      }
+
+      IF NOT closed {
+        RETURN lex_make_error("Unterminated string literal at end of file.", start_line, start_col)
+      }
+      LET sval = JOIN(parts, "")
+      PUSH(tokens, lex_make_token("STRING", sval, "\"" + sval + "\"", start_line, start_col))
+      CONTINUE
+    }
+
+    // Numbers
+    IF IS_DIGIT(ch) {
+      LET start_pos = pos
+      LET start_line = line
+      LET start_col = col
+      WHILE pos < n AND IS_DIGIT(CHAR_AT(source, pos)) {
+        pos = pos + 1
+        col = col + 1
+      }
+      IF pos + 1 < n AND CHAR_AT(source, pos) == "." AND IS_DIGIT(CHAR_AT(source, pos + 1)) {
+        pos = pos + 1
+        col = col + 1
+        WHILE pos < n AND IS_DIGIT(CHAR_AT(source, pos)) {
+          pos = pos + 1
+          col = col + 1
+        }
+      }
+      IF pos < n {
+        LET after = CHAR_AT(source, pos)
+        IF IS_ALPHA(after) OR after == "_" {
+          RETURN lex_make_error("Invalid number literal followed by '" + after + "'.", start_line, start_col)
+        }
+      }
+      LET nlex = SUBSTR(source, start_pos, pos)
+      PUSH(tokens, lex_make_token("NUMBER", TO_NUM(nlex), nlex, start_line, start_col))
+      CONTINUE
+    }
+
+    // Identifiers and keywords
+    IF IS_ALPHA(ch) OR ch == "_" {
+      LET start_pos = pos
+      LET start_line = line
+      LET start_col = col
+      WHILE pos < n {
+        LET ic = CHAR_AT(source, pos)
+        IF IS_ALNUM(ic) OR ic == "_" {
+          pos = pos + 1
+          col = col + 1
+        } ELSE {
+          BREAK
+        }
+      }
+      LET word = SUBSTR(source, start_pos, pos)
+      LET ttype = "IDENT"
+      IF HAS(keywords, word) {
+        ttype = keywords[word]
+      }
+      LET tval = word
+      IF ttype == "TRUE" {
+        tval = TRUE
+      } ELSE IF ttype == "FALSE" {
+        tval = FALSE
+      } ELSE IF ttype == "NULL" {
+        tval = NULL
+      }
+      PUSH(tokens, lex_make_token(ttype, tval, word, start_line, start_col))
+      CONTINUE
+    }
+
+    // Operators and delimiters
+    LET sl = line
+    LET sc2 = col
+    pos = pos + 1
+    col = col + 1
+
+    IF ch == "+" {
+      PUSH(tokens, lex_make_token("PLUS", "+", "+", sl, sc2))
+    } ELSE IF ch == "-" {
+      PUSH(tokens, lex_make_token("MINUS", "-", "-", sl, sc2))
+    } ELSE IF ch == "*" {
+      PUSH(tokens, lex_make_token("STAR", "*", "*", sl, sc2))
+    } ELSE IF ch == "/" {
+      PUSH(tokens, lex_make_token("SLASH", "/", "/", sl, sc2))
+    } ELSE IF ch == "%" {
+      PUSH(tokens, lex_make_token("PERCENT", "%", "%", sl, sc2))
+    } ELSE IF ch == "(" {
+      PUSH(tokens, lex_make_token("LPAREN", "(", "(", sl, sc2))
+    } ELSE IF ch == ")" {
+      PUSH(tokens, lex_make_token("RPAREN", ")", ")", sl, sc2))
+    } ELSE IF ch == "{" {
+      PUSH(tokens, lex_make_token("LBRACE", "{", "{", sl, sc2))
+    } ELSE IF ch == "}" {
+      PUSH(tokens, lex_make_token("RBRACE", "}", "}", sl, sc2))
+    } ELSE IF ch == "[" {
+      PUSH(tokens, lex_make_token("LBRACKET", "[", "[", sl, sc2))
+    } ELSE IF ch == "]" {
+      PUSH(tokens, lex_make_token("RBRACKET", "]", "]", sl, sc2))
+    } ELSE IF ch == ":" {
+      PUSH(tokens, lex_make_token("COLON", ":", ":", sl, sc2))
+    } ELSE IF ch == "," {
+      PUSH(tokens, lex_make_token("COMMA", ",", ",", sl, sc2))
+    } ELSE IF ch == "." {
+      PUSH(tokens, lex_make_token("DOT", ".", ".", sl, sc2))
+    } ELSE IF ch == ";" {
+      PUSH(tokens, lex_make_token("NEWLINE", ";", ";", sl, sc2))
+    } ELSE IF ch == "=" {
+      IF pos < n AND CHAR_AT(source, pos) == "=" {
+        pos = pos + 1
+        col = col + 1
+        PUSH(tokens, lex_make_token("EQUAL_EQUAL", "==", "==", sl, sc2))
+      } ELSE {
+        PUSH(tokens, lex_make_token("EQUAL", "=", "=", sl, sc2))
+      }
+    } ELSE IF ch == "!" {
+      IF pos < n AND CHAR_AT(source, pos) == "=" {
+        pos = pos + 1
+        col = col + 1
+        PUSH(tokens, lex_make_token("BANG_EQUAL", "!=", "!=", sl, sc2))
+      } ELSE {
+        RETURN lex_make_error("Unexpected character '!'.", sl, sc2)
+      }
+    } ELSE IF ch == "<" {
+      IF pos < n AND CHAR_AT(source, pos) == "=" {
+        pos = pos + 1
+        col = col + 1
+        PUSH(tokens, lex_make_token("LESS_EQUAL", "<=", "<=", sl, sc2))
+      } ELSE {
+        PUSH(tokens, lex_make_token("LESS", "<", "<", sl, sc2))
+      }
+    } ELSE IF ch == ">" {
+      IF pos < n AND CHAR_AT(source, pos) == "=" {
+        pos = pos + 1
+        col = col + 1
+        PUSH(tokens, lex_make_token("GREATER_EQUAL", ">=", ">=", sl, sc2))
+      } ELSE {
+        PUSH(tokens, lex_make_token("GREATER", ">", ">", sl, sc2))
+      }
+    } ELSE {
+      RETURN lex_make_error("Unexpected character '" + ch + "'.", sl, sc2)
+    }
+  }
+
+  PUSH(tokens, lex_make_token("EOF", NULL, "", line, col))
+  RETURN { "ok": TRUE, "tokens": tokens, "error": NULL }
+}

@@ -1,0 +1,110 @@
+(* ============================================================================
+   Dolphin Programming Language (DPL) — Formal Grammar Specification (EBNF)
+   Covers DPL Core v0.1 + Self-Hosting Extensions + Standard Library (18 modules)
+   ============================================================================ *)
+
+program         = { newline } , header , app_decl , { import_decl } ,
+                  { func_decl | start_block } , EOF ;
+                  (* Note: executable programs require exactly one start_block;
+                     imported library modules may omit start_block. *)
+
+header          = "DOLPHIN" , NUMBER , stmt_end ;
+app_decl        = "APP" , STRING , stmt_end ;
+import_decl     = "IMPORT" , ( STRING | IDENT ) , stmt_end ;
+                  (* Quoted path imports a local .dpl module; bare IDENT imports
+                     one of the 18 standard library modules:
+                     AI, ARRAY, BOOLEAN, DATE, DB, ERROR, FILE, HTTP, JSON,
+                     LIST, MAP, MATH, MODULE, NUMBER, RANDOM, STRING, TIME, TYPE. *)
+
+start_block     = "START" , { newline } , block ;
+
+func_decl       = "FUNC" , IDENT , "(" , [ param_list ] , ")" ,
+                  { newline } , block ;
+param_list      = IDENT , { "," , IDENT } ;
+
+block           = "{" , { newline } , { statement , { newline } } , "}" ;
+
+(* --- Statements --- *)
+
+statement       = let_stmt
+                | set_stmt
+                | print_stmt
+                | input_stmt
+                | if_stmt
+                | repeat_stmt
+                | while_stmt
+                | break_stmt
+                | continue_stmt
+                | func_decl
+                | return_stmt
+                | assign_stmt
+                | index_assign
+                | expr_stmt ;
+
+let_stmt        = "LET" , IDENT , "=" , expr , stmt_end ;
+set_stmt        = "SET" , IDENT , { "[" , expr , "]" } , "=" , expr , stmt_end ;
+assign_stmt     = IDENT , "=" , expr , stmt_end ;
+index_assign    = IDENT , "[" , expr , "]" , { "[" , expr , "]" } , "=" , expr , stmt_end ;
+
+print_stmt      = "PRINT" , expr , { "," , expr } , stmt_end ;
+input_stmt      = "INPUT" , IDENT , [ expr ] , stmt_end ;
+
+if_stmt         = "IF" , expr , { newline } , block ,
+                  { { newline } , "ELSE" , "IF" , expr , { newline } , block } ,
+                  [ { newline } , "ELSE" , { newline } , block ] ;
+
+repeat_stmt     = "REPEAT" , IDENT , "FROM" , expr , "TO" , expr , { newline } , block
+                | "REPEAT" , expr , [ "TIMES" ] , { newline } , block ;
+
+while_stmt      = "WHILE" , expr , { newline } , block ;
+break_stmt      = "BREAK" , stmt_end ;
+continue_stmt   = "CONTINUE" , stmt_end ;
+return_stmt     = "RETURN" , [ expr ] , stmt_end ;
+expr_stmt       = expr , stmt_end ;
+
+stmt_end        = NEWLINE | ";" | (* lookahead "}" | EOF *) ;
+
+(* --- Expressions (Lowest to Highest Precedence) --- *)
+
+expr            = logic_or ;
+logic_or        = logic_and , { "OR" , logic_and } ;
+logic_and       = equality , { "AND" , equality } ;
+equality        = comparison , { ( "==" | "!=" ) , comparison } ;
+comparison      = term , { ( "<" | "<=" | ">" | ">=" ) , term } ;
+term            = factor , { ( "+" | "-" ) , factor } ;
+factor          = unary , { ( "*" | "/" | "%" ) , unary } ;
+unary           = ( "-" | "NOT" ) , unary | postfix ;
+postfix         = primary , { "[" , expr , "]" } ;
+
+primary         = NUMBER
+                | STRING
+                | "TRUE"
+                | "FALSE"
+                | "NULL"
+                | "INPUT" , "(" , [ expr ] , ")"
+                | list_literal
+                | map_literal
+                | module_call
+                | call_expr
+                | IDENT
+                | "(" , expr , ")" ;
+
+module_call     = IDENT , "." , ( IDENT | keyword ) , "(" , [ arg_list ] , ")" ;
+call_expr       = IDENT , "(" , [ arg_list ] , ")" ;
+arg_list        = expr , { "," , expr } ;
+
+list_literal    = "[" , { newline } , [ expr , { { newline } , "," , { newline } , expr } , [ "," ] ] , { newline } , "]" ;
+map_literal     = "{" , { newline } , [ map_entry , { { newline } , "," , { newline } , map_entry } , [ "," ] ] , { newline } , "}" ;
+map_entry       = expr , ":" , expr ;
+
+(* --- Lexical Rules --- *)
+
+NUMBER          = DIGIT , { DIGIT } , [ "." , DIGIT , { DIGIT } ] ;
+STRING          = ( '"' , { str_char } , '"' )
+                | ( '“' , { str_char } , ( '”' | '"' ) ) ;
+str_char        = escape_seq | (* any char except newline or closing quote *) ;
+escape_seq      = "\\" , ( "n" | "t" | "r" | '"' | "\\" ) ;
+IDENT           = ( ALPHA | "_" ) , { ALPHA | DIGIT | "_" } ;
+DOT             = "." ;
+COMMENT         = ( "//" | "#" ) , { (* any char except newline *) } ;
+NEWLINE         = "\n" ;

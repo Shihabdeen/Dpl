@@ -1,0 +1,13 @@
+DOLPHIN 1.0
+APP "AIAssistantDemo"
+IMPORT AI
+
+// Server-side AI standard library showcase (requires server GEMINI_API_KEY).
+START {
+  LET question = "Explain recursion in one sentence"
+  LET answer = AI.GENERATE(question)
+  LET summary = AI.SUMMARIZE(answer)
+  LET spanish = AI.TRANSLATE(summary, "Spanish")
+  PRINT answer
+  PRINT spanish
+}

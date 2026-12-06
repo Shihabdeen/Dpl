@@ -1,0 +1,118 @@
+DOLPHIN 1.0
+APP "DPLSelfHostAST"
+
+// AST node constructors written in DPL itself.
+// Shapes mirror dpl/ast_nodes.py for direct cross-compiler compatibility.
+
+FUNC ast_program(version, app_name, imports, functions, start_body, line, col) {
+  RETURN {
+    "node": "Program",
+    "version": version,
+    "app_name": app_name,
+    "imports": imports,
+    "functions": functions,
+    "start_body": start_body,
+    "line": line,
+    "column": col
+  }
+}
+
+FUNC ast_import(path, line, col) {
+  RETURN { "node": "ImportStmt", "path": path, "line": line, "column": col }
+}
+
+FUNC ast_let(name, value, line, col) {
+  RETURN { "node": "LetStmt", "name": name, "value": value, "line": line, "column": col }
+}
+
+FUNC ast_assign(name, value, line, col) {
+  RETURN { "node": "AssignStmt", "name": name, "value": value, "line": line, "column": col }
+}
+
+FUNC ast_index_assign(target, index, value, line, col) {
+  RETURN { "node": "IndexAssignStmt", "target": target, "index": index, "value": value, "line": line, "column": col }
+}
+
+FUNC ast_print(expressions, line, col) {
+  RETURN { "node": "PrintStmt", "expressions": expressions, "line": line, "column": col }
+}
+
+FUNC ast_input(name, prompt, line, col) {
+  RETURN { "node": "InputStmt", "name": name, "prompt": prompt, "declare": TRUE, "line": line, "column": col }
+}
+
+FUNC ast_if_branch(condition, body, line, col) {
+  RETURN { "node": "IfBranch", "condition": condition, "body": body, "line": line, "column": col }
+}
+
+FUNC ast_if(branches, else_body, line, col) {
+  RETURN { "node": "IfStmt", "branches": branches, "else_body": else_body, "line": line, "column": col }
+}
+
+FUNC ast_repeat(count, body, line, col) {
+  RETURN { "node": "RepeatStmt", "count": count, "body": body, "line": line, "column": col }
+}
+
+FUNC ast_repeat_range(var_name, start_e, end_e, body, line, col) {
+  RETURN { "node": "RepeatRangeStmt", "var_name": var_name, "start": start_e, "end": end_e, "body": body, "line": line, "column": col }
+}
+
+FUNC ast_while(condition, body, line, col) {
+  RETURN { "node": "WhileStmt", "condition": condition, "body": body, "line": line, "column": col }
+}
+
+FUNC ast_break(line, col) {
+  RETURN { "node": "BreakStmt", "line": line, "column": col }
+}
+
+FUNC ast_continue(line, col) {
+  RETURN { "node": "ContinueStmt", "line": line, "column": col }
+}
+
+FUNC ast_func(name, params, body, line, col) {
+  RETURN { "node": "FuncDecl", "name": name, "params": params, "body": body, "line": line, "column": col }
+}
+
+FUNC ast_return(value, line, col) {
+  RETURN { "node": "ReturnStmt", "value": value, "line": line, "column": col }
+}
+
+FUNC ast_expr_stmt(expression, line, col) {
+  RETURN { "node": "ExprStmt", "expression": expression, "line": line, "column": col }
+}
+
+FUNC ast_literal(value, literal_type, line, col) {
+  RETURN { "node": "Literal", "value": value, "literal_type": literal_type, "line": line, "column": col }
+}
+
+FUNC ast_ident(name, line, col) {
+  RETURN { "node": "Identifier", "name": name, "line": line, "column": col }
+}
+
+FUNC ast_list(elements, line, col) {
+  RETURN { "node": "ListLiteral", "elements": elements, "line": line, "column": col }
+}
+
+FUNC ast_map(entries, line, col) {
+  RETURN { "node": "MapLiteral", "entries": entries, "line": line, "column": col }
+}
+
+FUNC ast_index(target, index, line, col) {
+  RETURN { "node": "IndexExpr", "target": target, "index": index, "line": line, "column": col }
+}
+
+FUNC ast_unary(operator, operand, line, col) {
+  RETURN { "node": "UnaryOp", "operator": operator, "operand": operand, "line": line, "column": col }
+}
+
+FUNC ast_binary(operator, left, right, line, col) {
+  RETURN { "node": "BinaryOp", "operator": operator, "left": left, "right": right, "line": line, "column": col }
+}
+
+FUNC ast_call(callee, args, line, col) {
+  RETURN { "node": "CallExpr", "callee": callee, "args": args, "line": line, "column": col }
+}
+
+FUNC ast_input_expr(prompt, line, col) {
+  RETURN { "node": "InputExpr", "prompt": prompt, "line": line, "column": col }
+}

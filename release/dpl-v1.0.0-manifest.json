@@ -1,0 +1,320 @@
+{
+  "archive": {
+    "bytes": 180029,
+    "filename": "dpl-v1.0.0.tar.gz",
+    "sha256": "124e4c6536718ad4d6255f2236013275f2e3e52d81ea4c3c2c9824ecc148f683"
+  },
+  "fileCount": 59,
+  "files": [
+    {
+      "bytes": 589,
+      "path": ".env.example",
+      "sha256": "ea214eb08015dd01804f91b2fd9a09e1d02d107a3f4e4b53305f35bed3094bc6"
+    },
+    {
+      "bytes": 5731,
+      "path": "README.md",
+      "sha256": "59e55fbf98b3ec4fd4b2aba884c53d9c2e763e18d91be15f6c3abeaa4ed9cf78"
+    },
+    {
+      "bytes": 6468,
+      "path": "docs/DPL_ANDROID_ENGINE.md",
+      "sha256": "2e5640bef23a876ce74ae5924978b6543a28e442f8adc37e3047f51f0514c7ec"
+    },
+    {
+      "bytes": 3621,
+      "path": "docs/DPL_DATABASE_ENGINE.md",
+      "sha256": "eefda6fa9002b23defa32a16a2308fe48a5351c8cb1086ca5206b1955a13d3ab"
+    },
+    {
+      "bytes": 4731,
+      "path": "docs/DPL_GRAMMAR.ebnf",
+      "sha256": "666a4b1644ba32940b8a0e5b16023a55d550cd89fb4df3238792d18458af7ce4"
+    },
+    {
+      "bytes": 9099,
+      "path": "docs/DPL_IR_SPEC.md",
+      "sha256": "30b3b8b72148959f8721bab72b690b3aa31cc27715d93f55d9b1eafb1186aa03"
+    },
+    {
+      "bytes": 2366,
+      "path": "docs/DPL_MIGRATION_v0.1_to_v1.0.md",
+      "sha256": "40f8bb6e20206a1a7708208e6c3ba4651928b0d292093068bce124fa0705c1fe"
+    },
+    {
+      "bytes": 3590,
+      "path": "docs/DPL_RELEASE_NOTES_v1.0.md",
+      "sha256": "1e973c67415fc448fd0bb93c501b54667098672e5fcd762a288c37203b5ce548"
+    },
+    {
+      "bytes": 4278,
+      "path": "docs/DPL_SPEC_v1.0.md",
+      "sha256": "002d1f0eb47e40ba5632f4f003184c17043c7d88503f0f26b0171f1f84b8361c"
+    },
+    {
+      "bytes": 5146,
+      "path": "docs/DPL_STDLIB.md",
+      "sha256": "c696cd51c83198d98aaa951f7181676ef16fc7f00ac05c43e438e146e35c2d0a"
+    },
+    {
+      "bytes": 2838,
+      "path": "docs/DPL_WEB_COMPILER.md",
+      "sha256": "7bf24155c7c934d329a28dd7c878653f549adb24359c5a7a8fdc27a2b58e25af"
+    },
+    {
+      "bytes": 13185,
+      "path": "docs/REGRESSION_REPORT.md",
+      "sha256": "dcc7b1fb3445f71f008a494f89f3c0b850a2acd484c91b1a1d3e7b6f4f7ad56c"
+    },
+    {
+      "bytes": 163,
+      "path": "dpl/__init__.py",
+      "sha256": "0180a9fe21cdb9aa0952f5d8a73db4e3c5e7595f0f45b22bf3999dab5b85d39e"
+    },
+    {
+      "bytes": 8763,
+      "path": "dpl/ai_stdlib.py",
+      "sha256": "f4fe9f65a89d24ad1360b335bc3f775070fcff3f1e8c892e6b73b9d6ca98e49d"
+    },
+    {
+      "bytes": 104162,
+      "path": "dpl/android_backend.py",
+      "sha256": "21ef26c2af94d306863044ea08754ba52e5e3b813b16a76e889a84297cf55fb9"
+    },
+    {
+      "bytes": 3825,
+      "path": "dpl/ast_nodes.py",
+      "sha256": "d1adefa6e80e098c4a78ca0cb0c59108eabc5be9f7d97d6cac366b49d7d95390"
+    },
+    {
+      "bytes": 20612,
+      "path": "dpl/bootstrap.py",
+      "sha256": "74667e4a22cf1a9933f195b1a1454f0a0a11a8afc39deba9d24f2c49d584bf63"
+    },
+    {
+      "bytes": 16338,
+      "path": "dpl/cli.py",
+      "sha256": "2202dfc25fe8cb565c6fc356d3b0ee4cc170b71f83f6a36ffff3384ea9d84def"
+    },
+    {
+      "bytes": 37827,
+      "path": "dpl/db_stdlib.py",
+      "sha256": "14dc6913cb81f24cc86b49f239c71c55b33877c153dac5d75977daa6d16873df"
+    },
+    {
+      "bytes": 1674,
+      "path": "dpl/errors.py",
+      "sha256": "d14b6bc3e0561b99ee744f26cc0db91ed546cdab78347034c4826528d2e5363d"
+    },
+    {
+      "bytes": 4298,
+      "path": "dpl/extensions.py",
+      "sha256": "dc6d5c372c010f587b876c7dcf8666a37345b8cd21af2eb60621a6d548768a0e"
+    },
+    {
+      "bytes": 29453,
+      "path": "dpl/interpreter.py",
+      "sha256": "2917710413605ee09dd5ee377e774916c2803694e599025662fd29ad7c4c64c6"
+    },
+    {
+      "bytes": 10856,
+      "path": "dpl/ir.py",
+      "sha256": "dbbc73edc3584380e8452040064c6478bf1828777ad0a40c706c9a162d66701c"
+    },
+    {
+      "bytes": 10427,
+      "path": "dpl/lexer.py",
+      "sha256": "339e83b56d5c4875c14ff5d17bd00f29574d1eb23fbe3d74db9e5a892b539380"
+    },
+    {
+      "bytes": 3163,
+      "path": "dpl/modules.py",
+      "sha256": "5276e025aeddc1ebec2513591e2722f0febf4619bfebbc135149689997ebea6c"
+    },
+    {
+      "bytes": 28246,
+      "path": "dpl/parser.py",
+      "sha256": "1cb596d7153fcd7799d0bd0a29048ccea519ab5c601f9c2d6d18e468c6afdbee"
+    },
+    {
+      "bytes": 3991,
+      "path": "dpl/sandbox.py",
+      "sha256": "d4e8106b9720a73f51589960af16d9a83a348bd4386391bdd20bea1017582645"
+    },
+    {
+      "bytes": 3942,
+      "path": "dpl/selfhost/ast.dpl",
+      "sha256": "6e3fbaaa65615f19390b55ae5a2a3d6c180b21eb73daa5c452fb37379e3e3498"
+    },
+    {
+      "bytes": 2356,
+      "path": "dpl/selfhost/compiler.dpl",
+      "sha256": "8667729ed5f3cd3e06c4bcd2fafd5210327266103864650e03181fafd6a42f85"
+    },
+    {
+      "bytes": 9054,
+      "path": "dpl/selfhost/ir.dpl",
+      "sha256": "880ec1ab2d8591faabbad852b098d68575d33746e6925d8405019b5dc5be0bb2"
+    },
+    {
+      "bytes": 8050,
+      "path": "dpl/selfhost/lexer.dpl",
+      "sha256": "1459175143e01a1f9041d3df5f555a44d0d892bcb2d4dd0388f74111ccad7b18"
+    },
+    {
+      "bytes": 15630,
+      "path": "dpl/selfhost/parser.dpl",
+      "sha256": "d7e9a5ef8ff683be9ab0d359163c1bc05d5609a7369341996182e5be150548c6"
+    },
+    {
+      "bytes": 15281,
+      "path": "dpl/selfhost/semantic.dpl",
+      "sha256": "583f5c5dea0d52fb5fc9058ecb44df6ba5ebe4da5a594594e00ea73a94322b8f"
+    },
+    {
+      "bytes": 22517,
+      "path": "dpl/semantic.py",
+      "sha256": "cc5ed39527e0903f0a58c701cb0575c9a1e14cd7f84476db2861e6b466bb0b69"
+    },
+    {
+      "bytes": 71395,
+      "path": "dpl/stdlib.py",
+      "sha256": "dad0e6e1a2a6e0c8241c82f0c5ab4262499999311bce30052fb14323819af408"
+    },
+    {
+      "bytes": 65,
+      "path": "dpl/tests/__init__.py",
+      "sha256": "d00bb7f11cca51fa5646cef104cc05d48ea236cbcd091f13d7c3a37a49f9408b"
+    },
+    {
+      "bytes": 2823,
+      "path": "dpl/tests/run_json.py",
+      "sha256": "35560738a0d2c970a4fe5e3fb87bdc0a1c0d613175946ed98a15b165cf7eab27"
+    },
+    {
+      "bytes": 12289,
+      "path": "dpl/tests/test_ai.py",
+      "sha256": "91bbebf7372bc2001d4c78358549f712980d880cf9f82d1c955f65e429e3023e"
+    },
+    {
+      "bytes": 15169,
+      "path": "dpl/tests/test_android_backend.py",
+      "sha256": "80537741d472e6bb748ed09f855f4f21becf23f9ad1e426062245077ede98577"
+    },
+    {
+      "bytes": 5248,
+      "path": "dpl/tests/test_bootstrap.py",
+      "sha256": "054deaa55c7c76d0d98333f6b12371f39276ec9ec2e0501c869fd82dc44e3787"
+    },
+    {
+      "bytes": 16290,
+      "path": "dpl/tests/test_db.py",
+      "sha256": "d21b86a8fd76ac1f13616660e6fd5c405d35f9395d637eeca849cd938289091a"
+    },
+    {
+      "bytes": 9566,
+      "path": "dpl/tests/test_dpl.py",
+      "sha256": "095e6c1cf9e9b27417614108fe419dc8a048578725f7f7f359915bc6ee2265c2"
+    },
+    {
+      "bytes": 5766,
+      "path": "dpl/tests/test_release.py",
+      "sha256": "01e3394fbc5fb32886ace97d9806c5af91e7b59ec60e7c2295fdd5ff825e5bc6"
+    },
+    {
+      "bytes": 9265,
+      "path": "dpl/tests/test_security.py",
+      "sha256": "faa43e0b1495ae8e7194eff1a33ee0b85a1c63876cac7a847ad10531bc27a926"
+    },
+    {
+      "bytes": 19769,
+      "path": "dpl/tests/test_stdlib.py",
+      "sha256": "d153b05097f093dd1b6f88f3f5c8a59125e2a8d473009635ea858be22d618dc9"
+    },
+    {
+      "bytes": 4523,
+      "path": "dpl/tests/test_v02_features.py",
+      "sha256": "05dd29a6fec4b087f87a30ecb82b9f5b974eddefd7af56c2338115834b40fdb8"
+    },
+    {
+      "bytes": 27217,
+      "path": "dpl/tests/test_vm.py",
+      "sha256": "f776261788639e7807f3671721b3d487da0a64fa881c037e5588f2fa0b289575"
+    },
+    {
+      "bytes": 17010,
+      "path": "dpl/tests/test_web_backend.py",
+      "sha256": "9f962db00a3d38434924e4fdb81ef2bd785aa9d8f771889857c89d5dd2a5601d"
+    },
+    {
+      "bytes": 2528,
+      "path": "dpl/tokens.py",
+      "sha256": "4b485bafe9488d3c0401172a4c7272739c3a513121d8dee7877a15f36806d9cd"
+    },
+    {
+      "bytes": 58057,
+      "path": "dpl/vm.py",
+      "sha256": "6d489a1942e74dbd8c0ce28430d4ef8f78e2d328afc85f7bfc8dc84e61f30af8"
+    },
+    {
+      "bytes": 86071,
+      "path": "dpl/web_backend.py",
+      "sha256": "1b37a9daf9740215ccc7c73d571e5dc4a78fee0801350af2f05330e9a2148188"
+    },
+    {
+      "bytes": 210,
+      "path": "examples/01_hello_dolphin.dpl",
+      "sha256": "36d758bd85489cc3ee70eecdff63bfeed472c4815c4c4a553f97dbc58e412f53"
+    },
+    {
+      "bytes": 701,
+      "path": "examples/02_student_gradebook_stdlib.dpl",
+      "sha256": "033a911b01df9d03ca038234fff56f09c978c9983c18784fc16c52ec91135a36"
+    },
+    {
+      "bytes": 623,
+      "path": "examples/03_student_database.dpl",
+      "sha256": "61ace92383b00c634fa82aada5686586d910e496c0b5af6f1cb8d3d64dd94f4f"
+    },
+    {
+      "bytes": 340,
+      "path": "examples/04_ai_assistant.dpl",
+      "sha256": "12081e0725727bbba7b7ac9d965eb1a40cad6e20233a5fa7dd2a9f151a94bd7f"
+    },
+    {
+      "bytes": 277,
+      "path": "examples/05_fibonacci_web_android.dpl",
+      "sha256": "28316646ce0585e7f80e338d0b1d194dff67b35d12a505e1991d71be013b283e"
+    },
+    {
+      "bytes": 353,
+      "path": "metadata.json",
+      "sha256": "cbf58e2d8c82ad92640c90b5928e3242dc6d90a027d22890decd5c96381255e5"
+    },
+    {
+      "bytes": 1284,
+      "path": "package.json",
+      "sha256": "874353316627c1259b9426c04bb2c7b4cc761fef9975042a4228c226f9bed4a0"
+    },
+    {
+      "bytes": 6192,
+      "path": "scripts/build_release.py",
+      "sha256": "d7a228c4530de86a6581a78662bfe500435beb1ef980007c3ac992d022af6e43"
+    }
+  ],
+  "languageVersion": "1.0",
+  "name": "dolphin-language",
+  "reproducible": true,
+  "targets": {
+    "aiStdlib": "supported-optional-server-adapter",
+    "androidKotlinCompose": "project-export-only",
+    "astInterpreter": "supported-default",
+    "databaseStdlib": "supported-sqlite-builtin",
+    "hardwareBackend": "not-implemented-deferred-phase-8",
+    "nativeIRVM": "supported-opt-in",
+    "selfHostingCompiler": "supported-stage-3",
+    "webES2022": "supported"
+  },
+  "totalSourceBytes": 795301,
+  "version": "1.0.0"
+}

@@ -1,0 +1,16 @@
+DOLPHIN 1.0
+APP "FibonacciPortable"
+
+// Multi-target portable program: runs identically on AST, VM, Web ES2022, and Android Kotlin/Compose.
+FUNC fib(n) {
+  IF n <= 1 {
+    RETURN n
+  }
+  RETURN fib(n - 1) + fib(n - 2)
+}
+
+START {
+  REPEAT i FROM 0 TO 7 {
+    PRINT fib(i)
+  }
+}

@@ -1,0 +1,485 @@
+DOLPHIN 1.0
+APP "DPLSelfHostSemantic"
+
+// Multi-scope semantic analyzer for Dolphin Language written in DPL itself.
+
+FUNC sem_builtins() {
+  RETURN {
+    "LEN": [1, 1],
+    "TO_NUM": [1, 1],
+    "TO_STR": [1, 1],
+    "TYPE": [1, 1],
+    "ABS": [1, 1],
+    "ROUND": [1, 2],
+    "PUSH": [2, 2],
+    "POP": [1, 1],
+    "KEYS": [1, 1],
+    "HAS": [2, 2],
+    "CHAR_AT": [2, 2],
+    "SUBSTR": [3, 3],
+    "STR_FIND": [2, 2],
+    "JOIN": [2, 2],
+    "SPLIT": [2, 2],
+    "IS_ALPHA": [1, 1],
+    "IS_DIGIT": [1, 1],
+    "IS_ALNUM": [1, 1],
+    "ORD": [1, 1],
+    "CHR": [1, 1],
+    "JSON_STR": [1, 1]
+  }
+}
+
+FUNC sem_stdlib_modules() {
+  RETURN {
+    "AI": { "ANALYZE": [1, 1], "CLASSIFY": [1, 1], "CODE": [1, 1], "EXPLAIN": [1, 1], "GENERATE": [1, 1], "SUMMARIZE": [1, 1], "TRANSLATE": [2, 2] },
+    "ARRAY": { "CONCAT": [2, 2], "CONTAINS": [2, 2], "FILL": [2, 2], "GET": [2, 2], "INDEX_OF": [2, 2], "LEN": [1, 1], "NEW": [1, 2], "SET": [3, 3], "SLICE": [3, 3] },
+    "BOOLEAN": { "AND": [2, 2], "NOT": [1, 1], "OR": [2, 2], "PARSE": [1, 1], "TO_BOOL": [1, 1], "TO_INT": [1, 1], "XOR": [2, 2] },
+    "DATE": { "ADD_DAYS": [2, 2], "DAY": [1, 1], "DIFF_DAYS": [2, 2], "FROM_PARTS": [3, 3], "IS_LEAP": [1, 1], "MONTH": [1, 1], "TODAY": [0, 0], "WEEKDAY": [1, 1], "YEAR": [1, 1] },
+    "DB": { "BEGIN": [0, 0], "COMMIT": [0, 0], "CONNECTIONS": [0, 0], "EXECUTE": [1, 2], "QUERY": [1, 2], "QUERY_ONE": [1, 2], "ROLLBACK": [0, 0], "SCHEMA": [1, 1], "STATUS": [0, 0], "TABLES": [0, 0], "USE": [1, 1] },
+    "ERROR": { "ASSERT": [2, 2], "CODE": [1, 1], "IS_ERROR": [1, 1], "MESSAGE": [1, 1], "NEW": [2, 2], "THROW": [2, 2] },
+    "FILE": { "APPEND": [2, 2], "DELETE": [1, 1], "EXISTS": [1, 1], "LIST": [0, 1], "READ": [1, 1], "SIZE": [1, 1], "WRITE": [2, 2] },
+    "HTTP": { "ENCODE_QUERY": [1, 1], "GET": [1, 1], "IS_ALLOWED_URL": [1, 1], "POST": [2, 2] },
+    "JSON": { "IS_VALID": [1, 1], "PARSE": [1, 1], "STRINGIFY": [1, 2] },
+    "LIST": { "CONTAINS": [2, 2], "FIRST": [1, 1], "FLATTEN": [1, 1], "INDEX_OF": [2, 2], "LAST": [1, 1], "LEN": [1, 1], "POP": [1, 1], "PUSH": [2, 2], "RANGE": [2, 3], "REMOVE_AT": [2, 2], "REVERSE": [1, 1], "SLICE": [3, 3], "SORT": [1, 1], "SUM": [1, 1], "UNIQUE": [1, 1] },
+    "MAP": { "CLEAR": [1, 1], "DELETE": [2, 2], "ENTRIES": [1, 1], "GET": [2, 3], "HAS": [2, 2], "KEYS": [1, 1], "LEN": [1, 1], "MERGE": [2, 2], "SET": [3, 3], "VALUES": [1, 1] },
+    "MATH": { "ABS": [1, 1], "CEIL": [1, 1], "COS": [1, 1], "E": [0, 0], "FLOOR": [1, 1], "GCD": [2, 2], "LOG": [1, 1], "MAX": [2, 2], "MIN": [2, 2], "PI": [0, 0], "POW": [2, 2], "ROUND": [1, 2], "SIGN": [1, 1], "SIN": [1, 1], "SQRT": [1, 1], "TAN": [1, 1] },
+    "MODULE": { "DEPS": [1, 1], "HAS": [1, 1], "IMPORTED": [0, 0], "INFO": [1, 1], "LIST": [0, 0], "PERMISSIONS": [0, 0], "VERSION": [0, 0] },
+    "NUMBER": { "CLAMP": [3, 3], "IS_EVEN": [1, 1], "IS_FINITE": [1, 1], "IS_FLOAT": [1, 1], "IS_INT": [1, 1], "IS_ODD": [1, 1], "PARSE": [1, 1], "TO_FIXED": [2, 2], "TO_FLOAT": [1, 1], "TO_INT": [1, 1] },
+    "RANDOM": { "BOOL": [0, 0], "CHOICE": [1, 1], "FLOAT": [0, 0], "INT": [2, 2], "SEED": [1, 1], "SHUFFLE": [1, 1] },
+    "STRING": { "CONTAINS": [2, 2], "ENDS_WITH": [2, 2], "INDEX_OF": [2, 2], "JOIN": [2, 2], "LEN": [1, 1], "LOWER": [1, 1], "REPEAT": [2, 2], "REPLACE": [3, 3], "REVERSE": [1, 1], "SPLIT": [2, 2], "STARTS_WITH": [2, 2], "SUBSTR": [3, 3], "TRIM": [1, 1], "UPPER": [1, 1] },
+    "TIME": { "DIFF_MS": [2, 2], "FORMAT_MS": [1, 1], "FROM_SECONDS": [1, 1], "NOW_ISO": [0, 0], "NOW_MS": [0, 0], "PARSE_ISO": [1, 1] },
+    "TYPE": { "CHECK": [2, 2], "IS_BOOLEAN": [1, 1], "IS_ERROR": [1, 1], "IS_LIST": [1, 1], "IS_MAP": [1, 1], "IS_NULL": [1, 1], "IS_NUMBER": [1, 1], "IS_STRING": [1, 1], "OF": [1, 1] }
+  }
+}
+
+FUNC sem_is_stdlib_import(path) {
+  IF STR_FIND(path, "/") >= 0 OR STR_FIND(path, "\\") >= 0 {
+    RETURN FALSE
+  }
+  LET n = LEN(path)
+  IF n >= 4 AND SUBSTR(path, n - 4, n) == ".dpl" {
+    RETURN FALSE
+  }
+  RETURN TRUE
+}
+
+FUNC sem_err(st, msg, line, col) {
+  PUSH(st["errors"], {
+    "stage": "semantic",
+    "severity": "error",
+    "message": msg,
+    "line": line,
+    "column": col
+  })
+}
+
+FUNC sem_warn(st, msg, line, col) {
+  PUSH(st["warnings"], {
+    "stage": "semantic",
+    "severity": "warning",
+    "message": msg,
+    "line": line,
+    "column": col
+  })
+}
+
+FUNC sem_push(st, name) {
+  PUSH(st["scopes"], {})
+  PUSH(st["scope_names"], name)
+}
+
+FUNC sem_pop(st, check_unused) {
+  LET scope = POP(st["scopes"])
+  POP(st["scope_names"])
+  IF check_unused {
+    LET ks = KEYS(scope)
+    LET i = 0
+    WHILE i < LEN(ks) {
+      LET sym = scope[ks[i]]
+      IF sym["kind"] == "variable" AND NOT sym["used"] AND CHAR_AT(sym["name"], 0) != "_" {
+        sem_warn(st, "Variable '" + sym["name"] + "' is declared but never read.", sym["line"], 1)
+      }
+      i = i + 1
+    }
+  }
+}
+
+FUNC sem_top_scope(st) {
+  RETURN st["scopes"][LEN(st["scopes"]) - 1]
+}
+
+FUNC sem_top_name(st) {
+  RETURN st["scope_names"][LEN(st["scope_names"]) - 1]
+}
+
+FUNC sem_resolve(st, name) {
+  LET i = LEN(st["scopes"]) - 1
+  WHILE i >= 0 {
+    LET sc = st["scopes"][i]
+    IF HAS(sc, name) {
+      RETURN sc[name]
+    }
+    i = i - 1
+  }
+  RETURN NULL
+}
+
+FUNC sem_declare_func(st, fn) {
+  LET cur = sem_top_scope(st)
+  LET fname = fn["name"]
+  IF HAS(st["builtins"], fname) {
+    sem_err(st, "Cannot redefine built-in function '" + fname + "'.", fn["line"], fn["column"])
+    RETURN NULL
+  }
+  IF HAS(cur, fname) {
+    sem_err(st, "Duplicate declaration of '" + fname + "'.", fn["line"], fn["column"])
+    RETURN NULL
+  }
+  LET sym = {
+    "name": fname,
+    "kind": "function",
+    "scope": sem_top_name(st),
+    "line": fn["line"],
+    "arity": LEN(fn["params"]),
+    "used": FALSE
+  }
+  cur[fname] = sym
+  PUSH(st["symbols"], sym)
+  RETURN NULL
+}
+
+FUNC sem_declare_var(st, name, line, col, allow_existing) {
+  LET cur = sem_top_scope(st)
+  IF HAS(st["builtins"], name) {
+    sem_err(st, "Variable name '" + name + "' conflicts with built-in function.", line, col)
+    RETURN NULL
+  }
+  IF HAS(cur, name) {
+    IF allow_existing {
+      RETURN NULL
+    }
+    sem_err(st, "Variable '" + name + "' is already declared in this scope.", line, col)
+    RETURN NULL
+  }
+  LET sym = {
+    "name": name,
+    "kind": "variable",
+    "scope": sem_top_name(st),
+    "line": line,
+    "arity": NULL,
+    "used": FALSE
+  }
+  cur[name] = sym
+  PUSH(st["symbols"], sym)
+  RETURN NULL
+}
+
+FUNC sem_check_func_body(st, fn) {
+  st["fn_depth"] = st["fn_depth"] + 1
+  sem_push(st, "FUNC " + fn["name"])
+  LET cur = sem_top_scope(st)
+  LET params = fn["params"]
+  LET i = 0
+  WHILE i < LEN(params) {
+    LET p = params[i]
+    LET sym = {
+      "name": p,
+      "kind": "parameter",
+      "scope": sem_top_name(st),
+      "line": fn["line"],
+      "arity": NULL,
+      "used": FALSE
+    }
+    cur[p] = sym
+    PUSH(st["symbols"], sym)
+    i = i + 1
+  }
+  sem_check_block(st, fn["body"])
+  sem_pop(st, FALSE)
+  st["fn_depth"] = st["fn_depth"] - 1
+}
+
+FUNC sem_check_block(st, stmts) {
+  LET i = 0
+  WHILE i < LEN(stmts) {
+    sem_check_stmt(st, stmts[i])
+    i = i + 1
+  }
+}
+
+FUNC sem_check_stmt(st, stmt) {
+  LET kind = stmt["node"]
+
+  IF kind == "LetStmt" {
+    sem_check_expr(st, stmt["value"])
+    sem_declare_var(st, stmt["name"], stmt["line"], stmt["column"], FALSE)
+  } ELSE IF kind == "AssignStmt" {
+    sem_check_expr(st, stmt["value"])
+    LET sym = sem_resolve(st, stmt["name"])
+    IF sym == NULL {
+      sem_err(st, "Cannot assign to undeclared variable '" + stmt["name"] + "'.", stmt["line"], stmt["column"])
+    } ELSE IF sym["kind"] == "function" {
+      sem_err(st, "Cannot reassign function '" + stmt["name"] + "' as a variable.", stmt["line"], stmt["column"])
+    }
+  } ELSE IF kind == "IndexAssignStmt" {
+    sem_check_expr(st, stmt["target"])
+    sem_check_expr(st, stmt["index"])
+    sem_check_expr(st, stmt["value"])
+  } ELSE IF kind == "PrintStmt" {
+    LET exs = stmt["expressions"]
+    LET i = 0
+    WHILE i < LEN(exs) {
+      sem_check_expr(st, exs[i])
+      i = i + 1
+    }
+  } ELSE IF kind == "InputStmt" {
+    IF stmt["prompt"] != NULL {
+      sem_check_expr(st, stmt["prompt"])
+    }
+    IF sem_resolve(st, stmt["name"]) == NULL {
+      sem_declare_var(st, stmt["name"], stmt["line"], stmt["column"], TRUE)
+    }
+  } ELSE IF kind == "IfStmt" {
+    LET brs = stmt["branches"]
+    LET i = 0
+    WHILE i < LEN(brs) {
+      LET br = brs[i]
+      sem_check_expr(st, br["condition"])
+      sem_push(st, "IF")
+      sem_check_block(st, br["body"])
+      sem_pop(st, TRUE)
+      i = i + 1
+    }
+    IF stmt["else_body"] != NULL {
+      sem_push(st, "ELSE")
+      sem_check_block(st, stmt["else_body"])
+      sem_pop(st, TRUE)
+    }
+  } ELSE IF kind == "RepeatStmt" {
+    sem_check_expr(st, stmt["count"])
+    st["loop_depth"] = st["loop_depth"] + 1
+    sem_push(st, "REPEAT")
+    sem_check_block(st, stmt["body"])
+    sem_pop(st, TRUE)
+    st["loop_depth"] = st["loop_depth"] - 1
+  } ELSE IF kind == "RepeatRangeStmt" {
+    sem_check_expr(st, stmt["start"])
+    sem_check_expr(st, stmt["end"])
+    st["loop_depth"] = st["loop_depth"] + 1
+    sem_push(st, "REPEAT")
+    sem_declare_var(st, stmt["var_name"], stmt["line"], stmt["column"], FALSE)
+    LET cur = sem_top_scope(st)
+    cur[stmt["var_name"]]["used"] = TRUE
+    sem_check_block(st, stmt["body"])
+    sem_pop(st, TRUE)
+    st["loop_depth"] = st["loop_depth"] - 1
+  } ELSE IF kind == "WhileStmt" {
+    sem_check_expr(st, stmt["condition"])
+    st["loop_depth"] = st["loop_depth"] + 1
+    sem_push(st, "WHILE")
+    sem_check_block(st, stmt["body"])
+    sem_pop(st, TRUE)
+    st["loop_depth"] = st["loop_depth"] - 1
+  } ELSE IF kind == "BreakStmt" {
+    IF st["loop_depth"] == 0 {
+      sem_err(st, "'BREAK' statement is only valid inside a loop.", stmt["line"], stmt["column"])
+    }
+  } ELSE IF kind == "ContinueStmt" {
+    IF st["loop_depth"] == 0 {
+      sem_err(st, "'CONTINUE' statement is only valid inside a loop.", stmt["line"], stmt["column"])
+    }
+  } ELSE IF kind == "FuncDecl" {
+    sem_declare_func(st, stmt)
+    sem_check_func_body(st, stmt)
+  } ELSE IF kind == "ReturnStmt" {
+    IF st["fn_depth"] == 0 {
+      sem_err(st, "'RETURN' statement is only valid inside a 'FUNC' declaration.", stmt["line"], stmt["column"])
+    }
+    IF stmt["value"] != NULL {
+      sem_check_expr(st, stmt["value"])
+    }
+  } ELSE IF kind == "ExprStmt" {
+    sem_check_expr(st, stmt["expression"])
+  }
+}
+
+FUNC sem_check_expr(st, expr) {
+  IF expr == NULL {
+    RETURN NULL
+  }
+  LET kind = expr["node"]
+
+  IF kind == "Literal" {
+    RETURN NULL
+  }
+  IF kind == "ListLiteral" {
+    LET els = expr["elements"]
+    LET i = 0
+    WHILE i < LEN(els) {
+      sem_check_expr(st, els[i])
+      i = i + 1
+    }
+    RETURN NULL
+  }
+  IF kind == "MapLiteral" {
+    LET ents = expr["entries"]
+    LET i = 0
+    WHILE i < LEN(ents) {
+      LET pair = ents[i]
+      sem_check_expr(st, pair[0])
+      sem_check_expr(st, pair[1])
+      i = i + 1
+    }
+    RETURN NULL
+  }
+  IF kind == "IndexExpr" {
+    sem_check_expr(st, expr["target"])
+    sem_check_expr(st, expr["index"])
+    RETURN NULL
+  }
+  IF kind == "Identifier" {
+    LET sym = sem_resolve(st, expr["name"])
+    IF sym == NULL {
+      sem_err(st, "Undeclared variable '" + expr["name"] + "'.", expr["line"], expr["column"])
+    } ELSE IF sym["kind"] == "function" {
+      sem_err(st, "Function '" + expr["name"] + "' must be called with parentheses.", expr["line"], expr["column"])
+    } ELSE {
+      sym["used"] = TRUE
+    }
+    RETURN NULL
+  }
+  IF kind == "UnaryOp" {
+    sem_check_expr(st, expr["operand"])
+    RETURN NULL
+  }
+  IF kind == "BinaryOp" {
+    sem_check_expr(st, expr["left"])
+    sem_check_expr(st, expr["right"])
+    RETURN NULL
+  }
+  IF kind == "InputExpr" {
+    IF expr["prompt"] != NULL {
+      sem_check_expr(st, expr["prompt"])
+    }
+    RETURN NULL
+  }
+  IF kind == "CallExpr" {
+    LET args = expr["args"]
+    LET i = 0
+    WHILE i < LEN(args) {
+      sem_check_expr(st, args[i])
+      i = i + 1
+    }
+    LET cname = expr["callee"]
+    LET dot_idx = STR_FIND(cname, ".")
+    IF dot_idx >= 0 {
+      LET ns = SUBSTR(cname, 0, dot_idx)
+      LET fn_name = SUBSTR(cname, dot_idx + 1, LEN(cname))
+      IF HAS(st["stdlib"], ns) {
+        IF NOT HAS(st["imported_modules"], ns) {
+          sem_err(st, "Cannot call '" + cname + "' without importing the " + ns + " standard library.", expr["line"], expr["column"])
+          RETURN NULL
+        }
+        LET mod_fns = st["stdlib"][ns]
+        IF NOT HAS(mod_fns, fn_name) {
+          sem_err(st, "Unknown " + ns + " function '" + cname + "'.", expr["line"], expr["column"])
+          RETURN NULL
+        }
+        LET mbounds = mod_fns[fn_name]
+        LET mcnt = LEN(args)
+        IF mcnt < mbounds[0] OR mcnt > mbounds[1] {
+          sem_err(st, "'" + cname + "' received wrong argument count.", expr["line"], expr["column"])
+        }
+        RETURN NULL
+      }
+      sem_err(st, "Unknown module namespace '" + ns + "' in '" + cname + "'.", expr["line"], expr["column"])
+      RETURN NULL
+    }
+    IF HAS(st["builtins"], cname) {
+      LET bounds = st["builtins"][cname]
+      LET cnt = LEN(args)
+      IF cnt < bounds[0] OR cnt > bounds[1] {
+        sem_err(st, "Built-in '" + cname + "' received wrong argument count.", expr["line"], expr["column"])
+      }
+      RETURN NULL
+    }
+    LET sym = sem_resolve(st, cname)
+    IF sym == NULL {
+      IF NOT st["allow_external"] {
+        sem_err(st, "Call to undefined function '" + cname + "'.", expr["line"], expr["column"])
+      }
+    } ELSE IF sym["kind"] != "function" {
+      sem_err(st, "'" + cname + "' is not a callable function.", expr["line"], expr["column"])
+    } ELSE {
+      sym["used"] = TRUE
+      IF sym["arity"] != NULL AND LEN(args) != sym["arity"] {
+        sem_err(st, "Function '" + cname + "' expects " + TO_STR(sym["arity"]) + " argument(s), got " + TO_STR(LEN(args)) + ".", expr["line"], expr["column"])
+      }
+    }
+    RETURN NULL
+  }
+  RETURN NULL
+}
+
+FUNC dpl_analyze(program, allow_external) {
+  LET st = {
+    "builtins": sem_builtins(),
+    "stdlib": sem_stdlib_modules(),
+    "imported_modules": {},
+    "errors": [],
+    "warnings": [],
+    "scopes": [],
+    "scope_names": [],
+    "symbols": [],
+    "fn_depth": 0,
+    "loop_depth": 0,
+    "allow_external": allow_external
+  }
+
+  IF program["version"] != "1.0" {
+    sem_warn(st, "DPL version '" + program["version"] + "' differs from supported spec ('1.0').", program["line"], program["column"])
+  }
+
+  sem_push(st, "global")
+
+  LET imps = program["imports"]
+  LET ii = 0
+  WHILE ii < LEN(imps) {
+    LET imp = imps[ii]
+    LET ipath = imp["path"]
+    IF sem_is_stdlib_import(ipath) {
+      IF HAS(st["stdlib"], ipath) {
+        st["imported_modules"][ipath] = TRUE
+      } ELSE {
+        sem_err(st, "Unknown standard library module '" + ipath + "'.", imp["line"], imp["column"])
+      }
+    }
+    ii = ii + 1
+  }
+
+  LET fns = program["functions"]
+  LET i = 0
+  WHILE i < LEN(fns) {
+    sem_declare_func(st, fns[i])
+    i = i + 1
+  }
+
+  LET j = 0
+  WHILE j < LEN(fns) {
+    sem_check_func_body(st, fns[j])
+    j = j + 1
+  }
+
+  sem_push(st, "START")
+  sem_check_block(st, program["start_body"])
+  sem_pop(st, TRUE)
+
+  sem_pop(st, FALSE)
+
+  RETURN {
+    "valid": LEN(st["errors"]) == 0,
+    "errors": st["errors"],
+    "warnings": st["warnings"],
+    "symbols": st["symbols"]
+  }
+}

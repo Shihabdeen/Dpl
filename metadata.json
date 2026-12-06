@@ -1,0 +1,8 @@
+{
+  "name": "Dolphin Language — DPL Core v0.1",
+  "description": "Independent programming language prototype with a Python compiler/interpreter pipeline, isolated execution server, browser IDE, automated test suite, and document analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
